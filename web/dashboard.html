@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#14161c" />
+  <title>Dashboard — KUBO</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="kubo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="page dashboard-page app-shell">
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-dot"></span><span class="brand-name">KUBO</span></a>
+    <nav class="view-switch" aria-label="Choose your KUBO view"><a id="officeLink" href="/">Office</a><a class="on" href="dashboard.html">Dashboard</a></nav>
+    <div class="crumb" id="dashboardOffice">Loading your workspace…</div>
+    <a class="btn primary small" id="dashboardHire" href="onboarding.html">+ Hire an employee</a>
+  </header>
+  <aside class="app-sidebar" id="appSidebar" aria-label="KUBO navigation">
+    <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Expand navigation" title="Expand navigation">☰</button>
+    <nav class="sidebar-nav">
+      <a class="sidebar-item" data-sidebar="office" href="/"><span>⌂</span><b>Office</b></a>
+      <a class="sidebar-item on" data-sidebar="dashboard" href="dashboard.html"><span>▦</span><b>Dashboard</b></a>
+      <a class="sidebar-item" data-sidebar="team" href="#team"><span>♙</span><b>Team</b></a>
+      <a class="sidebar-item" data-sidebar="tasks" href="/?board=tasks"><span>✓</span><b>Tasks</b></a>
+      <a class="sidebar-item" data-sidebar="apps" href="/?integrations"><span>⌁</span><b>Apps</b></a>
+      <a class="sidebar-item" data-sidebar="activity" href="#activity"><span>◷</span><b>Activity</b></a>
+    </nav>
+    <div class="sidebar-bottom"><a class="sidebar-item" data-sidebar="hire" href="onboarding.html"><span>＋</span><b>New employee</b></a></div>
+  </aside>
+  <main class="dashboard-shell">
+    <section class="dashboard-welcome"><div><p class="eyebrow">KUBO COMMAND CENTER</p><h1>Good to see you.</h1><p id="dashboardSub">Here’s what your team is doing.</p></div><div class="dashboard-actions"><a class="btn ghost" id="appsLink" href="/?integrations">Manage apps</a><a class="btn primary" id="newEmployee" href="onboarding.html">Create employee</a></div></section>
+    <section class="dashboard-metrics" id="metrics" aria-label="Workspace summary"></section>
+    <section class="dashboard-grid">
+      <article class="dashboard-card span-7" id="team"><div class="dashboard-card-head"><div><p class="eyebrow">YOUR TEAM</p><h2>Employees</h2></div><a class="text-link" id="officeTeamLink" href="/">View office →</a></div><div id="teamList" class="dashboard-team"></div></article>
+      <article class="dashboard-card span-5"><div class="dashboard-card-head"><div><p class="eyebrow">NEXT UP</p><h2>Work queue</h2></div><a class="text-link" id="boardLink" href="/?board">Open board →</a></div><div id="workList" class="dashboard-list"></div></article>
+      <article class="dashboard-card span-7" id="activity"><div class="dashboard-card-head"><div><p class="eyebrow">RECENTLY</p><h2>Activity</h2></div></div><div id="activityList" class="dashboard-list"></div></article>
+      <article class="dashboard-card span-5"><div class="dashboard-card-head"><div><p class="eyebrow">CONNECTIONS</p><h2>Apps & access</h2></div><a class="text-link" id="appsLinkSmall" href="/?integrations">Manage →</a></div><div id="appsList" class="dashboard-list"></div></article>
+    </section>
+  </main>
+  <script src="/i18n.js"></script>
+  <script src="shared.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="sidebar.js"></script>
+</body>
+</html>

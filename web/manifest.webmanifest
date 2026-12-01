@@ -1,0 +1,10 @@
+{
+  "name": "KUBO",
+  "short_name": "KUBO",
+  "description": "Your local-first AI office.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#14161c",
+  "theme_color": "#14161c",
+  "icons": [{ "src": "kubo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
