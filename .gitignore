@@ -5,3 +5,5 @@ data/
 *.log
 .kubo/
 .claude/agents/
+.env
+.env.*

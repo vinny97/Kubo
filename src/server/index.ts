@@ -20,6 +20,7 @@ import { initSkills, skillCatalog, viewOfSkill, skillById, previewSkill, install
 import { CATEGORIES, initIntegrations, listIntegrations, saveIntegration, checkIntegration, removeIntegration, entryOf, startOAuth, finishOAuth, addCustom, gateway, setOwnClient } from "./integrations.js";
 import { CLAUDE_MODELS, PROVIDERS, activeModels, isActiveModel, initProviders, providersReady, providerStatuses, updateProvider, installProvider, loginProvider, refreshProvider, canInstall, canLogin, type ProviderId } from "./providers.js";
 import { createGuard, isLoopbackHost } from "./security.js";
+import { createPasswordGate } from "./auth.js";
 import { acquireLock } from "./lock.js";
 import { writeFileAtomicSync } from "./fsutil.js";
 import { Ledger, dayKey, type Cap } from "./ledger.js";
@@ -44,10 +45,15 @@ let locale = loadLocale(settings.locale);
 initRuntime(settings, new Translator(locale.data));
 initPrices(settings.dataDir);
 
-// No login exists, so listening beyond this machine would hand every employee's shell to the whole network.
-if (!isLoopbackHost(settings.host) && process.env.PIXEL_OFFICE_ALLOW_REMOTE !== "1") {
-  console.error(`Refusing to listen on ${settings.host}: the office has no login, so anyone on the network could command your employees.\n` +
-    `Use host 127.0.0.1 (the default), or set PIXEL_OFFICE_ALLOW_REMOTE=1 if you really mean it.`);
+const remoteHost = !isLoopbackHost(settings.host);
+// A hosted office must be explicitly enabled and protected. Local development stays
+// password-free unless the owner opts in by setting KUBO_PASSWORD.
+if (remoteHost && process.env.PIXEL_OFFICE_ALLOW_REMOTE !== "1") {
+  console.error(`Refusing to listen on ${settings.host}: set PIXEL_OFFICE_ALLOW_REMOTE=1 to deliberately expose KUBO beyond this machine.`);
+  process.exit(1);
+}
+if (remoteHost && !process.env.KUBO_PASSWORD?.trim()) {
+  console.error("Refusing to expose KUBO without KUBO_PASSWORD. Set a long, unique password in your hosting provider's secret environment variables.");
   process.exit(1);
 }
 
@@ -501,14 +507,20 @@ for (const def of settings.offices) openOffice(def);
 const defaultOfficeId = () => settings.offices[0].id;
 
 const app = express();
+app.set("trust proxy", 1); // Render terminates HTTPS before forwarding to this process.
 // Refuses foreign pages (Origin) and DNS rebinding (Host) before anything is served; see security.ts.
 initProviders(R, settings.dataDir);
 initIntegrations(settings.dataDir);
 initSkills(settings.dataDir);
-const guard = createGuard({ port: settings.port, host: settings.host, extraHosts: (process.env.PIXEL_OFFICE_ALLOWED_HOSTS ?? "").split(",") });
+const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim();
+const guard = createGuard({ port: settings.port, host: settings.host, extraHosts: [...(process.env.PIXEL_OFFICE_ALLOWED_HOSTS ?? "").split(","), ...(renderHost ? [renderHost] : [])] });
+const passwordGate = createPasswordGate();
+app.use(express.urlencoded({ extended: false, limit: "16kb" }));
+app.use(passwordGate.middleware);
 app.use(guard.middleware);
 app.use(express.json({ limit: "1mb" }));
 app.use(express.static(path.join(PKG_ROOT, "web")));
+app.get("/healthz", (_req, res) => res.type("text").send("ok\n"));
 
 function publicInfo(e: Employee) {
   const { id, name, role, color, look, officeId } = e.cfg;
@@ -1520,7 +1532,10 @@ app.use((err: unknown, req: Request, res: express.Response, _next: express.NextF
 });
 
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, verifyClient: (info, cb) => guard.verifyClient(info, cb) });
+const wss = new WebSocketServer({ server, verifyClient: (info, cb) => {
+  if (!passwordGate.websocketOk(info.req)) return cb(false, 401, "Sign in required");
+  guard.verifyClient(info, cb);
+} });
 wss.on("error", (err) => logError("websocket server", err));
 
 // Keeps only well-formed image blocks of a supported type; at most 10 images and ~20 MB of base64 per message.
