@@ -548,6 +548,20 @@ const clean = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice
 const pickModel = (v: unknown): string | undefined => pick(v, MODELS) ?? (typeof v === "string" && isActiveModel(v) ? v : undefined);
 const pick = <T extends string>(v: unknown, list: readonly T[]): T | undefined => (list as readonly string[]).includes(v as string) ? (v as T) : undefined;
 
+interface BusinessProfile { name: string; website: string; industry: string; location: string; description: string; voice: string; updatedAt?: number; }
+const emptyBusinessProfile = (): BusinessProfile => ({ name: "", website: "", industry: "", location: "", description: "", voice: "" });
+function businessProfileOf(o: OfficeRt): BusinessProfile {
+  const raw = o.store.getMeta<Partial<BusinessProfile>>("_office", "businessProfile");
+  if (!raw || typeof raw !== "object") return emptyBusinessProfile();
+  return {
+    name: clean(raw.name, 100), website: clean(raw.website, 300), industry: clean(raw.industry, 100), location: clean(raw.location, 140),
+    description: clean(raw.description, 700), voice: clean(raw.voice, 300), updatedAt: Number(raw.updatedAt) || undefined,
+  };
+}
+function businessContext(p: BusinessProfile): string {
+  return [p.name && `Business: ${p.name}`, p.industry && `Industry: ${p.industry}`, p.location && `Location: ${p.location}`,
+    p.website && `Website: ${p.website}`, p.description && `What it does: ${p.description}`, p.voice && `Brand voice: ${p.voice}`].filter(Boolean).join(". ");
+}
 type OnboardingCategory = "marketing" | "personal" | "research" | "sales" | "support" | "content" | "custom";
 interface OnboardingPlan {
   category: OnboardingCategory; role: string; description: string; business: string; summary: string;
@@ -566,12 +580,17 @@ function defaultOnboardingModel() {
   const models = activeModels();
   return models.find((m) => /sonnet|gpt|gemini.*flash/i.test(m.id))?.id ?? models[0]?.id;
 }
-function onboardingPlan(raw: unknown): OnboardingPlan {
+function onboardingPlan(raw: unknown, profile?: BusinessProfile): OnboardingPlan {
   const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const picked = String(b.category ?? "custom").toLowerCase() as OnboardingCategory;
   let category: OnboardingCategory = picked in ONBOARDING ? picked : "custom";
   const description = clean(b.description, 1200);
-  const business = clean(b.business, 800);
+  const suppliedBusiness = clean(b.business, 800);
+  const savedBusiness = profile ? businessContext(profile) : "";
+  // The office profile gives every new employee a consistent baseline; the
+  // onboarding field supplements it with task-specific detail rather than
+  // accidentally replacing it.
+  const business = [savedBusiness, suppliedBusiness].filter(Boolean).join("\nAdditional context: ");
   const asksForReviews = /\b(google|business profile|customer)\s+reviews?\b|\breview\s+repl/i.test(`${description} ${business}`);
   let base = category === "custom"
     ? { role: clean(b.role, 60) || "AI Assistant", suggestedName: "Taylor", personality: "Helpful, thoughtful and proactive", color: "#56b6c2", summary: description || "help with the work you describe", responsibilities: [description || "Help with day-to-day work"], capabilities: ["Writing", "Research", "Planning"] }
@@ -872,6 +891,24 @@ const r = express.Router({ mergeParams: true });
 type OReq = Request<{ office?: string; id?: string; skill?: string }>;
 const officeOf = (req: OReq) => offices.get(req.params.office ?? defaultOfficeId());
 const empOf = (req: OReq) => officeOf(req)?.employees.get(req.params.id ?? "");
+
+// One reusable source of truth for every new employee. It is deliberately small
+// and practical: owners can improve it over time without editing prompts by hand.
+r.get("/profile", (req: OReq, res) => {
+  const o = officeOf(req);
+  if (!o) return res.status(404).json({ error: t("server.notFound") });
+  res.json(businessProfileOf(o));
+});
+r.put("/profile", (req: OReq, res) => {
+  const o = officeOf(req), body = (req.body ?? {}) as Partial<BusinessProfile>;
+  if (!o) return res.status(404).json({ error: t("server.notFound") });
+  const profile: BusinessProfile = {
+    name: clean(body.name, 100), website: clean(body.website, 300), industry: clean(body.industry, 100), location: clean(body.location, 140),
+    description: clean(body.description, 700), voice: clean(body.voice, 300), updatedAt: Date.now(),
+  };
+  o.store.setMeta("_office", "businessProfile", profile);
+  res.json(profile);
+});
 
 // Shared board: the notebook and the task list. The boss edits both from the panel; employees through their office tools.
 r.get("/board", (req: OReq, res) => {
@@ -1357,7 +1394,7 @@ r.post("/employees", (req: OReq, res) => {
 r.post("/onboarding/plan", (req: OReq, res) => {
   const o = officeOf(req);
   if (!o) return res.status(404).json({ error: t("server.notFound") });
-  res.json(onboardingPlan(req.body));
+  res.json(onboardingPlan(req.body, businessProfileOf(o)));
 });
 
 r.post("/onboarding/hire", (req: OReq, res) => {
@@ -1371,7 +1408,7 @@ r.post("/onboarding/hire", (req: OReq, res) => {
     if (existing) return res.json({ employee: publicInfo(existing), duplicate: true });
   }
   try {
-    const plan = onboardingPlan(b);
+    const plan = onboardingPlan(b, businessProfileOf(o));
     const name = clean(b.name, 40) || plan.suggestedName;
     const personality = clean(b.personality, 80) || plan.personality;
     const prompt = [
@@ -1398,7 +1435,7 @@ r.post("/onboarding/starter-team", (req: OReq, res) => {
     const existingRoles = new Set([...o.employees.values()].map((e) => e.cfg.role.toLowerCase()));
     const created: ReturnType<typeof publicInfo>[] = [];
     for (const category of ["marketing", "personal", "research"] as const) {
-      const plan = onboardingPlan({ category });
+      const plan = onboardingPlan({ category }, businessProfileOf(o));
       if (existingRoles.has(plan.role.toLowerCase())) continue;
       const name = plan.suggestedName;
       const prompt = `You are ${name}, a ${plan.role}. Personality: ${plan.personality}. Your responsibilities: ${plan.responsibilities.join("; ")}. Be practical, clear and proactive. Ask before any action that could publish, spend money, change external accounts or delete data.`;

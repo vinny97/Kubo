@@ -10,7 +10,7 @@ const categories = [
   ["custom", "Something else", "Tell KUBO what you need help with."],
 ];
 const personalities = ["Friendly", "Professional", "Creative", "Proactive"];
-const state = { category: "marketing", plan: null, personality: "Creative", requestId: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, employee: null };
+const state = { category: "marketing", plan: null, personality: "Creative", requestId: crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`, employee: null, profile: null };
 const $on = (id) => document.getElementById(id);
 
 function showStep(step) {
@@ -44,6 +44,13 @@ async function buildPlan() {
     personalityCards(); showStep(2);
   } catch (err) { toast(err.message || "We couldn’t prepare that employee. Please try again."); }
   finally { $on("planNext").disabled = false; }
+}
+async function loadBusinessProfile() {
+  try {
+    state.profile = await api("GET", `${API}/profile`);
+    const parts = [state.profile.name, state.profile.industry, state.profile.location].filter(Boolean);
+    if (parts.length) $on("profileHint").textContent = `Using your saved business profile: ${parts.join(" · ")}. You can add task-specific context above.`;
+  } catch { /* Onboarding works without a saved profile. */ }
 }
 function review() {
   const name = $on("employeeName").value.trim() || state.plan.suggestedName;
@@ -80,3 +87,4 @@ $on("hireEmployee").onclick = hire;
 $on("quickTeam").onclick = starterTeam;
 document.querySelectorAll("[data-back]").forEach((b) => b.onclick = () => showStep(Number(b.closest(".on-step").dataset.step) - 1));
 roleCards();
+loadBusinessProfile();
