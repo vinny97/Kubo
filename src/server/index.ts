@@ -513,7 +513,11 @@ initProviders(R, settings.dataDir);
 initIntegrations(settings.dataDir);
 initSkills(settings.dataDir);
 const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim();
-const guard = createGuard({ port: settings.port, host: settings.host, extraHosts: [...(process.env.PIXEL_OFFICE_ALLOWED_HOSTS ?? "").split(","), ...(renderHost ? [renderHost] : [])] });
+// Render terminates public HTTPS before it reaches KUBO's internal PORT. Add
+// the hostname's public, port-less form as well, otherwise the host guard
+// mistakes Render's own URL for a foreign request.
+const renderHosts = renderHost ? [renderHost, `${renderHost}:80`] : [];
+const guard = createGuard({ port: settings.port, host: settings.host, extraHosts: [...(process.env.PIXEL_OFFICE_ALLOWED_HOSTS ?? "").split(","), ...renderHosts] });
 const passwordGate = createPasswordGate();
 app.use(express.urlencoded({ extended: false, limit: "16kb" }));
 app.use(passwordGate.middleware);
