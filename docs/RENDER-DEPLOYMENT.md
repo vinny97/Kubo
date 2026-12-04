@@ -29,6 +29,9 @@ the first for its HTTP server and trusts either `RENDER_EXTERNAL_HOSTNAME` or
 provide either value, set `PIXEL_OFFICE_ALLOWED_HOSTS` to its exact public
 hostname (for example, `kubo-370d.onrender.com`) and redeploy.
 
+With Auto-Deploy set to **On Commit**, each push to the configured branch
+should start a new Render deployment.
+
 ### Optional password gate
 
 Set both `KUBO_PASSWORD` and `KUBO_SESSION_SECRET` only when the workspace
