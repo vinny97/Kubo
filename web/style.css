@@ -103,7 +103,11 @@ a { color: var(--accent); }
 /* ---------- stage ---------- */
 .stage {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  overflow: hidden; padding: 16px; transition: padding-right .25s ease;
+  /* The canvas and the first-employee prompt can be taller than a laptop
+     viewport.  Keep the navigation fixed, but let the workspace itself
+     scroll so the primary action never sits below an unreachable fold. */
+  overflow-x: hidden; overflow-y: auto; padding: 16px; transition: padding-right .25s ease;
+  overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch;
 }
 body.chat-open .stage { padding-right: calc(var(--chat-w) + 16px); }
 .offline-banner {

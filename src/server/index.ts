@@ -46,14 +46,10 @@ initRuntime(settings, new Translator(locale.data));
 initPrices(settings.dataDir);
 
 const remoteHost = !isLoopbackHost(settings.host);
-// A hosted office must be explicitly enabled and protected. Local development stays
-// password-free unless the owner opts in by setting KUBO_PASSWORD.
+// A hosted office must be explicitly enabled. Password protection is optional:
+// use KUBO_PASSWORD when the deployment needs a single-owner login.
 if (remoteHost && process.env.PIXEL_OFFICE_ALLOW_REMOTE !== "1") {
   console.error(`Refusing to listen on ${settings.host}: set PIXEL_OFFICE_ALLOW_REMOTE=1 to deliberately expose KUBO beyond this machine.`);
-  process.exit(1);
-}
-if (remoteHost && !process.env.KUBO_PASSWORD?.trim()) {
-  console.error("Refusing to expose KUBO without KUBO_PASSWORD. Set a long, unique password in your hosting provider's secret environment variables.");
   process.exit(1);
 }
 
@@ -513,10 +509,17 @@ initProviders(R, settings.dataDir);
 initIntegrations(settings.dataDir);
 initSkills(settings.dataDir);
 const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME?.trim();
+// Some Render services expose the public URL rather than the hostname.  Accept
+// either form so a valid deployment is not locked out by its host guard.
+const renderUrlHost = (() => {
+  const value = process.env.RENDER_EXTERNAL_URL?.trim();
+  if (!value) return undefined;
+  try { return new URL(value).host; } catch { return undefined; }
+})();
 // Render terminates public HTTPS before it reaches KUBO's internal PORT. Add
 // the hostname's public, port-less form as well, otherwise the host guard
 // mistakes Render's own URL for a foreign request.
-const renderHosts = renderHost ? [renderHost, `${renderHost}:80`] : [];
+const renderHosts = [...new Set([renderHost, renderUrlHost].filter((host): host is string => !!host).flatMap((host) => [host, `${host}:80`]))];
 const guard = createGuard({ port: settings.port, host: settings.host, extraHosts: [...(process.env.PIXEL_OFFICE_ALLOWED_HOSTS ?? "").split(","), ...renderHosts] });
 const passwordGate = createPasswordGate();
 app.use(express.urlencoded({ extended: false, limit: "16kb" }));

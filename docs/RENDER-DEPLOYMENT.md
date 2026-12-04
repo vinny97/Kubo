@@ -1,8 +1,8 @@
 # Deploying KUBO on Render
 
 KUBO is designed to run locally. A public deployment controls AI employees and
-may hold third-party integration credentials, so deploy it only with the password
-protection and persistent storage described below.
+may hold third-party integration credentials, so use a private deployment and
+persistent storage when you move beyond testing.
 
 ## Web service settings
 
@@ -21,12 +21,18 @@ Set these in Render's **Environment** page. Do not commit their values.
 | --- | --- |
 | `HOST` | `0.0.0.0` |
 | `PIXEL_OFFICE_ALLOW_REMOTE` | `1` |
-| `KUBO_PASSWORD` | A unique, long owner password |
-| `KUBO_SESSION_SECRET` | A separate long random secret |
 | `PIXEL_OFFICE_SAMPLES` | `0` |
 
-Render provides `PORT` and `RENDER_EXTERNAL_HOSTNAME` automatically. KUBO uses
-the first for its HTTP server and trusts the latter as the allowed public host.
+Render provides `PORT` plus a public hostname or URL automatically. KUBO uses
+the first for its HTTP server and trusts either `RENDER_EXTERNAL_HOSTNAME` or
+`RENDER_EXTERNAL_URL` as the allowed public host. If your service does not
+provide either value, set `PIXEL_OFFICE_ALLOWED_HOSTS` to its exact public
+hostname (for example, `kubo-370d.onrender.com`) and redeploy.
+
+### Optional password gate
+
+Set both `KUBO_PASSWORD` and `KUBO_SESSION_SECRET` only when the workspace
+should show an owner-login screen. Omit them for an open testing deployment.
 
 ## Storage choices
 
